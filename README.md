@@ -209,8 +209,9 @@ cd gateware
   (`watch --id dcsd --replug`), force-restarting the phone prints both boot
   stages on L1+ of its side as they happen. Each stage starts with
   `Start of iBoot serial output`; between the two (1.5 s after the first
-  stage's last line) the phone asks `74 18 09 a5` again, and the responder
-  has to answer again for the second stage to appear. Captured on
+  stage's last line) the phone asks `74 18 09 a5` again and the responder
+  answers again (whether the second stage would print without that answer
+  was not tried). Captured on
   2026-12-19: 11 116 bytes, 2 framing errors, banner `iBoot for d49`,
   `Board 0x10 (d49ap)`, `BUILD_TAG: mBoot-18000.122.4`, `CPID:8110`. After
   `End of iBoot serial output` the phone sent `72 71` 80 times, 317 ms
