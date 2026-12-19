@@ -220,8 +220,12 @@ cd gateware
   (`UsbPowerSinkAllocation = 2400`). The TPS2065C passes 1 A, so with the
   phone charging through USB-C #2 from a Mac, `pwr_flt_n` goes low for 40 to
   700 ms every few seconds. Seen on 2026-12-19; charging and USB carried on.
-- **Second device (2026-12-19, thought to be an iPhone 8 Plus, switched off
-  and probably with a flat battery), on side A.** Seen with
+- **Second device (2026-12-19): an iPhone XR** (`iPhone11,8`, n841ap,
+  CPID 8020, as it later reported itself over USB in DFU mode,
+  `SRTG:[iBoot-3865.0.0.4.7]`, on the other board, with the debug-serial ID
+  answered). During the observations below its screen was black and it was
+  taken for a switched-off phone; it may have been in DFU mode all along.
+  On side A. Seen with
   `explore.py`, on a different board from the one above:
   - Its request is `74 00 07 20` (the SE 3 above sends `74 18 09 a5` /
     `74 98 09 8a`), alternating between ID0 and ID1 every 3.75 ms. While it
