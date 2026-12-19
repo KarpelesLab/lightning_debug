@@ -9,6 +9,7 @@
     explore.py clear                    empty the reply table, disable the responder
     explore.py watch [-t secs]          decode live: ID traffic, UART on the lanes, board state
                  [--id ...] [--cycle]   set the ID / power-cycle Lightning first
+                 [--no-usb]             leave the muxes alone (e.g. after `mux a fpga`, to watch L0)
                  [--raw f.bin]          keep the raw stream
     explore.py replay f.bin             decode a saved stream
 
@@ -393,7 +394,8 @@ def main():
         b = Board(a.port, dec, raw)
         if a.cycle:
             b.write(0, 0)
-            b.write(1, 0)
+            if not a.no_usb:                      # drop the last USB route; with --no-usb the muxes are yours
+                b.write(1, 0)
         if a.id:
             b.table(0, 0x74, id_reply(a.id))
             b.write(5, 1 | (0 if a.no_usb else 2))

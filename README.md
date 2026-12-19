@@ -186,6 +186,23 @@ cd gateware
   plain Verilog written for the yosys flow above as well, but that build has
   not been run. `make test` simulates it against a model of the host and
   the phone and checks what `explore.py` decodes.
+- **Second device (2026-12-19, model not recorded), on side A.** Seen with
+  `explore.py`, on a different board from the one above:
+  - Its request is `74 00 07 20` (the SE 3 above sends `74 18 09 a5` /
+    `74 98 09 8a`), alternating between ID0 and ID1 every 3.75 ms. While it
+    asks on one line it holds the other low. Unanswered, it asked 654 times
+    on each line in 4.9 s and then stopped.
+  - With Lightning power off there is no traffic at all: no `72 71`.
+  - Switching Lightning power off for 1 s and on again makes it ask again,
+    15 ms after power-on. No replug is needed.
+  - It accepts both the USB cable ID and the debug-serial ID: after one
+    reply it stops asking, for at least 90 s.
+  - After that, nothing: no edge on L1 in 90 s with the debug-serial ID, and
+    none on L0 in 15 s with mux A toward the FPGA. Whether the device was
+    booted is not known, and USB-C #2 was not on the capturing computer, so
+    USB enumeration was not checked.
+  - Side B's pins float with nothing touching them: B_ID1 and L1B_P read
+    high, L1B_N changes now and then.
 - **Ports:** `explore.py` needs pyserial. It uses `/dev/ttyUSB1` on Linux and
   the second `/dev/cu.usbserial-*` on macOS, where 12 Mbaud works with the
   system's FTDI driver; `--port` overrides.
