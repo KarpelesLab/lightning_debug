@@ -101,7 +101,8 @@ the breakouts' own holes, for standoffs.
 - Logs: channel B shows up as `/dev/ttyUSB1`. UART runs up to 12 Mbaud, with
   RTS/CTS on BDBUS2/3. For more bandwidth, put channel B in MPSSE mode (SPI-like,
   30 MHz) on the same 4 pins.
-- Pin constraints for nextpnr: `gateware/lightning_debug.pcf`.
+- Pin constraints for nextpnr: `gateware/lightning_debug.pcf` (for reticle:
+  `gateware/lightning_debug.rcf`, the same pins).
 - **Bring-up gateware:** `gateware/selftest.v` (`make -C gateware`, then
   `make -C gateware prog`). It uses every pin in the `.pcf`:
   - RGB LED cycles R → G → B.
@@ -142,6 +143,52 @@ Gateware in `gateware/` (build any of them with `make TOP=<name>`):
 | `idcap.v` | streams every edge on the 4 ID lines and 4 L1 lanes at 12 Mbaud on ttyUSB1. Read it with `idcap.py [secs] --raw f.bin`, decode with `sdq.py f.bin B_ID0` |
 | `uartdec.py` | decodes 8N1 UART from an `idcap` raw capture: `uartdec.py f.bin L1B_P 115200` |
 | `idresp.v` | `idcap.v` plus a cable-ID responder on all 4 ID lines. It routes the side that answered to USB-C #2. LED: green = power on, blue = replied |
+| `explore.v` | capture of the ID lines, L1 and L0, plus a responder whose replies, power and muxes the host sets at run time with `explore.py` (see [Exploring](#exploring-the-protocol-explorev)) |
+
+## Exploring the protocol (`explore.v`)
+
+One bitstream for trying things on a phone without rebuilding. It powers up
+with everything off, and `gateware/explore.py` drives it over the same serial
+port that carries the capture:
+
+```
+make -C gateware load TOP=explore        # into the FPGA only; `rtflash` writes the flash
+cd gateware
+./explore.py status
+./explore.py watch --cycle -t 10         # power-cycle Lightning, decode what the phone does
+./explore.py watch --id usb --cycle      # the same, answering 0x74 with the USB cable ID
+./explore.py id 20:00:10:00:00:00        # any ID: 6 bytes after the 0x75, CRC appended
+./explore.py reply 76 "77 01 02"         # answer another request (first byte 76), CRC appended
+./explore.py clear                       # empty the reply table, responder off
+./explore.py power off;  ./explore.py mux a fpga
+./explore.py watch --raw f.bin;  ./explore.py replay f.bin
+```
+
+- **What `watch` prints:** each frame on an ID line (who sent it, the bytes,
+  the CRC check, how long after the break it started), 115200 baud UART text
+  on the lanes named by `--uart` (default L1A_P and L1B_P), and every change
+  of the board's state. A frame that repeats the previous one on its line is
+  counted, not printed (`--every` prints them all). It ends with the number
+  of edges seen on each signal, which is how activity on a lane shows up
+  before anything decodes it.
+- **The reply table** has 8 slots. A request is the bytes between two
+  breaks. If its first byte equals a slot's key, the slot's bytes go back on
+  the line that asked, 8 µs after the second break. `id` fills slot 0 for
+  key 0x74.
+- **L0** is captured too, but the FPGA only sees a side's L0 pair while that
+  side's mux is in the `fpga` position.
+- **Stream and command formats** are in the header of `explore.v`. The host
+  sends commands on the 12 Mbaud line as pulse widths, one byte per bit,
+  because the FPGA samples at 12 MHz; each register write is acknowledged in
+  the stream.
+- **Building:** `explore.v` builds with [reticle](https://github.com/KarpelesLab/reticle)
+  (`make rt` / `load` / `rtflash`, pins in `lightning_debug.rcf`). It is
+  plain Verilog written for the yosys flow above as well, but that build has
+  not been run. `make test` simulates it against a model of the host and
+  the phone and checks what `explore.py` decodes.
+- **Ports:** `explore.py` needs pyserial. It uses `/dev/ttyUSB1` on Linux and
+  the second `/dev/cu.usbserial-*` on macOS, where 12 Mbaud works with the
+  system's FTDI driver; `--port` overrides.
 
 ## Reading the phone's logs
 

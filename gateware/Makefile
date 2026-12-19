@@ -23,7 +23,30 @@ $(TOP).bin: $(TOP).asc
 prog: $(TOP).bin  # or: python3 flash.py $(TOP).bin (pyftdi, no iceprog needed)
 	$(ICEPROG) $<
 
-clean:
-	rm -f $(TOP).json $(TOP).asc $(TOP).bin $(TOP).report.json
+# ---- the same with reticle (github.com/KarpelesLab/reticle), no other tool needed ----
+#   make rt TOP=explore        build build/explore.bin
+#   make load TOP=explore      load it into the FPGA (gone at power-off; the flash is untouched)
+#   make rtflash TOP=explore   write it to the flash
+#   make test                  simulate explore.v and check explore.py's decoding of it
+# reticle needs registers that start at zero: explore.v builds, the three older designs do not.
+RETICLE ?= $(shell command -v reticle || echo $(HOME)/projects/reticle/target/release/reticle)
 
-.PHONY: all prog clean
+build/$(TOP).bin: $(TOP).v lightning_debug.rcf
+	mkdir -p build
+	$(RETICLE) fpga $< --device ice40-up5k-sg48 --constraints lightning_debug.rcf --output-dir build --bitstream $@
+
+rt: build/$(TOP).bin
+
+load: build/$(TOP).bin
+	$(RETICLE) program --ice40 $<
+
+rtflash: build/$(TOP).bin
+	$(RETICLE) program --ice40 --write-flash $<
+
+test:
+	RETICLE=$(RETICLE) python3 explore_test.py
+
+clean:
+	rm -rf $(TOP).json $(TOP).asc $(TOP).bin $(TOP).report.json build
+
+.PHONY: all prog clean rt load rtflash test

@@ -1,0 +1,41 @@
+# Pin constraints for reticle (`reticle fpga --device ice40-up5k-sg48 --constraints lightning_debug.rcf`).
+# The same pins as lightning_debug.pcf, which has the comments - keep in sync.
+set_io clk12 20
+set_io ft_txd 9
+set_io ft_rxd 10
+set_io ft_rts_n 11
+set_io ft_cts_n 12
+set_io flash_mosi 14
+set_io flash_sck 15
+set_io flash_cs_n 16
+set_io flash_miso 17
+set_io muxa_sel 13
+set_io muxa_oe_n 18
+set_io muxb_sel 19
+set_io muxb_oe_n 21
+set_io pwr_en 6
+set_io l0a_p 23
+set_io l0a_n 25
+set_io l0b_p 26
+set_io l0b_n 27
+set_io l1a_p 28
+set_io l1a_n 31
+set_io l1b_p 32
+set_io l1b_n 34
+set_io exp0 35
+set_io exp1 36
+set_io exp2 37
+set_io exp3 38
+set_io exp5 43
+set_io exp6 44
+set_io a_id0 45
+set_io a_id1 46
+set_io b_id0 47
+set_io b_id1 48
+set_io btn_n 2
+set_io pwr_flt_n 3
+set_io vbus2_det 4
+set_io led_r 39
+set_io led_g 40
+set_io led_b 41
+create_clock -name sys -period 83.333 clk12

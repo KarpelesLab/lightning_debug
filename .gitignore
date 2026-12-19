@@ -7,3 +7,4 @@ __pycache__/
 fab/UNROUTED-PREVIEW/
 logs/
 freerouting.json
+.venv/

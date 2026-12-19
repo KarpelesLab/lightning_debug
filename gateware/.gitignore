@@ -1,3 +1,5 @@
 *.json
 *.asc
 *.bin
+build/
+__pycache__/
