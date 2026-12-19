@@ -7,8 +7,10 @@
     explore.py id usb|dcsd|<hex>        answer 0x74 with this ID (CRC appended), enable the responder
     explore.py reply <key> <hex>        answer requests starting with <key>; --slot N (default 1)
     explore.py clear                    empty the reply table, disable the responder
+    explore.py hold <lines> [secs]      pull ID lines low (e.g. b, a_id0, all), release after secs (default 1)
     explore.py watch [-t secs]          decode live: ID traffic, UART on the lanes, board state
                  [--id ...] [--cycle]   set the ID / power-cycle Lightning first
+                 [--hold b]             then hold ID lines low for 1 s: the phone takes it as an unplug
                  [--no-usb]             leave the muxes alone (e.g. after `mux a fpga`, to watch L0)
                  [--raw f.bin]          keep the raw stream
     explore.py replay f.bin             decode a saved stream
@@ -298,6 +300,8 @@ class Board:
         import serial
         self.ser = serial.Serial(port or find_port(), 12_000_000, timeout=0.02)
         self.ser.reset_input_buffer()
+        time.sleep(0.05)                          # the driver may still hand over bytes from before
+        self.ser.reset_input_buffer()
         self.dec = decoder or Decoder(out=lambda s: None)
         self.raw = raw
 
@@ -345,6 +349,18 @@ class Board:
         self.write(4, 0)
 
 
+def hold_mask(arg):
+    """'all', 'a', 'b' or line names separated by commas -> reg 6 bits."""
+    m = 0
+    for w in arg.upper().split(","):
+        hit = [i for i, n in enumerate(ID_NAMES) if w == "ALL" or n == w or n.startswith(w + "_")]
+        if not hit:
+            sys.exit(f"no ID line called {w}")
+        for i in hit:
+            m |= 8 >> i
+    return m
+
+
 def id_reply(arg):
     """'usb', 'dcsd' or hex: 6 bytes (0x75 is prepended), 7 bytes, or 8 with the CRC."""
     b = bytes.fromhex(PRESETS.get(arg, arg).replace(":", " "))
@@ -369,6 +385,7 @@ def main():
     p = sub.add_parser("id"); p.add_argument("id"); p.add_argument("--no-usb", action="store_true", help="do not route the answered side to USB-C #2")
     p = sub.add_parser("reply"); p.add_argument("key"); p.add_argument("hex"); p.add_argument("--slot", type=int, default=1, choices=range(8)); p.add_argument("--no-crc", action="store_true")
     sub.add_parser("clear")
+    p = sub.add_parser("hold"); p.add_argument("lines"); p.add_argument("secs", type=float, nargs="?", default=1.0)
     for name in ("watch", "replay"):
         p = sub.add_parser(name)
         p.add_argument("--uart", default="L1A_P,L1B_P", help="lanes to decode as UART (default %(default)s; '' for none)")
@@ -381,6 +398,7 @@ def main():
             p.add_argument("--raw")
             p.add_argument("--id")
             p.add_argument("--no-usb", action="store_true")
+            p.add_argument("--hold", metavar="LINES", help="then pull these ID lines low for 1 s (a fake unplug), e.g. b")
             p.add_argument("--cycle", action="store_true", help="Lightning power off for 1 s, then on, before watching")
     a = ap.parse_args()
 
@@ -402,6 +420,10 @@ def main():
         if a.cycle:
             b.pump(1.0)
             b.write(0, 1)
+        if a.hold:
+            b.write(6, hold_mask(a.hold))
+            b.pump(1.0)
+            b.write(6, 0)
         try:
             b.pump(a.time)
         except KeyboardInterrupt:
@@ -425,6 +447,10 @@ def main():
         if not a.no_crc:
             data += bytes([crc8(data)])
         b.table(a.slot, int(a.key, 16), data)
+    elif a.cmd == "hold":
+        b.write(6, hold_mask(a.lines))
+        b.pump(a.secs)
+        b.write(6, 0)
     elif a.cmd == "clear":
         for slot in range(8):
             b.clear_slot(slot)

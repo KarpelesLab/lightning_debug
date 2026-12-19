@@ -46,6 +46,8 @@
 //   reg 4  write a table byte at the table address, then increment it
 //   reg 5  responder: bit 0 enable, bit 1 auto-route the side that was
 //          answered to USB-C #2 (sets the mux modes when a reply ends)
+//   reg 6  bits 3:0: hold that ID line low (a_id0 a_id1 b_id0 b_id1), for as
+//          long as the bit is set
 // Reply table: 8 slots of 32 bytes; slot n starts at address 32*n:
 //   [0] key (the request's first byte)  [1] length, 1-30, 0 = slot unused
 //   [2..] the reply, first byte first (the host appends the CRC)
@@ -180,6 +182,7 @@ module explore_core (
     localparam S_IDLE = 0, S_KEY = 1, S_CMP = 2, S_LEN = 3, S_WAIT = 4, S_TX = 5;
     reg pwr = 0, ren = 0, auto = 0;
     reg [1:0] ma = 0, mb = 0;
+    reg [3:0] force_low = 0;
     reg [7:0] key = 0;
     reg [2:0] slot = 0;
     reg [7:0] t = 0;                     // ticks since the request was taken
@@ -200,6 +203,7 @@ module explore_core (
             8'd3: ta <= cd;
             8'd4: ta <= ta + 8'd1;
             8'd5: {auto, ren} <= cd[1:0];
+            8'd6: force_low <= cd[3:0];
             default: ;
         endcase
         t <= t + 8'd1;
@@ -239,7 +243,7 @@ module explore_core (
             default: st <= S_IDLE;
         endcase
     end
-    assign id_drv = drv ? (4'b0001 << ln) : 4'b0000;
+    assign id_drv = (drv ? (4'b0001 << ln) : 4'b0000) | force_low;
     wire [1:0] mb_eff = (ma == 2'd2 && mb == 2'd2) ? 2'd0 : mb;
     assign muxa_oe_n = (ma == 2'd0);
     assign muxa_sel  = (ma == 2'd2);

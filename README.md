@@ -161,6 +161,8 @@ cd gateware
 ./explore.py reply 76 "77 01 02"         # answer another request (first byte 76), CRC appended
 ./explore.py clear                       # empty the reply table, responder off
 ./explore.py power off;  ./explore.py mux a fpga
+./explore.py hold b                      # pull side B's ID lines low for 1 s: a fake unplug
+./explore.py watch --id usb --hold b     # arm the reply, fake the unplug, watch the phone ask again
 ./explore.py watch --raw f.bin;  ./explore.py replay f.bin
 ```
 
@@ -186,7 +188,22 @@ cd gateware
   plain Verilog written for the yosys flow above as well, but that build has
   not been run. `make test` simulates it against a model of the host and
   the phone and checks what `explore.py` decodes.
-- **Second device (2026-12-19, model not recorded), on side A.** Seen with
+- **A fake unplug.** Once a phone has had its ID answered it does not ask
+  again, and switching Lightning power off and on does not change that while
+  the phone is running: the ID line's pull-up tells it the accessory is still
+  there. Holding the ID lines of its side low for 1 s (`hold`) does: on
+  release it asks `74 ...` again, with or without Lightning power. Seen on
+  2026-12-19 on a freshly erased phone at its welcome screen, which sends the
+  SE 3's requests (model not confirmed).
+- **What follows an accepted ID (same phone, same day):** the phone sends `72 71`
+  (`71` is the CRC of `72`) about every 103 ms, 16 to 40 times, then goes
+  quiet. During one such run L1+ of its side pulsed low for 6.8 ms after
+  each `72 71`. In these runs the phone did **not** attach USB: with the mux
+  toward the FPGA its L0 lines stayed low, and nothing enumerated on the
+  computer on USB-C #2 (a Mac this time; the board is not the one of the
+  2026-11-17 results). Why is open.
+- **Second device (2026-12-19, thought to be an iPhone 8 Plus, switched off
+  and probably with a flat battery), on side A.** Seen with
   `explore.py`, on a different board from the one above:
   - Its request is `74 00 07 20` (the SE 3 above sends `74 18 09 a5` /
     `74 98 09 8a`), alternating between ID0 and ID1 every 3.75 ms. While it
