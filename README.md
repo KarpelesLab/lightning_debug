@@ -202,6 +202,8 @@ cd gateware
   toward the FPGA its L0 lines stayed low, and nothing enumerated on the
   computer on USB-C #2 (a Mac this time; the board is not the one of the
   2026-11-17 results). Why is open.
+  Answering on ID0 only (`id usb --on b_id0`) instead of ID1 gave the same
+  result, and the phone did not show that it was charging.
 - **Second device (2026-12-19, thought to be an iPhone 8 Plus, switched off
   and probably with a flat battery), on side A.** Seen with
   `explore.py`, on a different board from the one above:

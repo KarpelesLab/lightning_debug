@@ -48,6 +48,7 @@
 //          answered to USB-C #2 (sets the mux modes when a reply ends)
 //   reg 6  bits 3:0: hold that ID line low (a_id0 a_id1 b_id0 b_id1), for as
 //          long as the bit is set
+//   reg 7  bits 3:0: do not answer requests on that ID line (same order)
 // Reply table: 8 slots of 32 bytes; slot n starts at address 32*n:
 //   [0] key (the request's first byte)  [1] length, 1-30, 0 = slot unused
 //   [2..] the reply, first byte first (the host appends the CRC)
@@ -161,10 +162,11 @@ module explore_core (
     wire [3:0] req;
     wire [7:0] first [0:3];
     reg  [2:0] st = 0;
+    reg  [3:0] deaf = 0;                 // lines the responder ignores
     reg  [1:0] ln = 0;                   // the line being answered (index into id_in)
     genvar g;
     generate for (g = 0; g < 4; g = g + 1) begin : rx
-        sdq_rx r (.clk(clk), .line(id_in[g]), .hold(!ren || (st != 0 && ln == g)),
+        sdq_rx r (.clk(clk), .line(id_in[g]), .hold(!ren || deaf[g] || (st != 0 && ln == g)),
                   .req(req[g]), .first(first[g]));
     end endgenerate
     wire [1:0] pick = req[3] ? 2'd3 : req[2] ? 2'd2 : req[1] ? 2'd1 : 2'd0;
@@ -204,6 +206,7 @@ module explore_core (
             8'd4: ta <= ta + 8'd1;
             8'd5: {auto, ren} <= cd[1:0];
             8'd6: force_low <= cd[3:0];
+            8'd7: deaf <= cd[3:0];
             default: ;
         endcase
         t <= t + 8'd1;

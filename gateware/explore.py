@@ -5,6 +5,8 @@
     explore.py power on|off
     explore.py mux a|b off|fpga|usb
     explore.py id usb|dcsd|<hex>        answer 0x74 with this ID (CRC appended), enable the responder
+                 [--on b_id0]           ... only on these ID lines (the line answered tells the phone
+                                        which way round the plug is)
     explore.py reply <key> <hex>        answer requests starting with <key>; --slot N (default 1)
     explore.py clear                    empty the reply table, disable the responder
     explore.py hold <lines> [secs]      pull ID lines low (e.g. b, a_id0, all), release after secs (default 1)
@@ -383,6 +385,7 @@ def main():
     p = sub.add_parser("power"); p.add_argument("state", choices=["on", "off"])
     p = sub.add_parser("mux"); p.add_argument("which", choices=["a", "b"]); p.add_argument("mode", choices=MUX[:3])
     p = sub.add_parser("id"); p.add_argument("id"); p.add_argument("--no-usb", action="store_true", help="do not route the answered side to USB-C #2")
+    p.add_argument("--on", metavar="LINES", default="all", help="answer only on these ID lines, e.g. b_id0 (default all)")
     p = sub.add_parser("reply"); p.add_argument("key"); p.add_argument("hex"); p.add_argument("--slot", type=int, default=1, choices=range(8)); p.add_argument("--no-crc", action="store_true")
     sub.add_parser("clear")
     p = sub.add_parser("hold"); p.add_argument("lines"); p.add_argument("secs", type=float, nargs="?", default=1.0)
@@ -397,6 +400,7 @@ def main():
             p.add_argument("-t", "--time", type=float, default=10)
             p.add_argument("--raw")
             p.add_argument("--id")
+            p.add_argument("--on", metavar="LINES", default="all", help="with --id: answer only on these ID lines, e.g. b_id0")
             p.add_argument("--no-usb", action="store_true")
             p.add_argument("--hold", metavar="LINES", help="then pull these ID lines low for 1 s (a fake unplug), e.g. b")
             p.add_argument("--cycle", action="store_true", help="Lightning power off for 1 s, then on, before watching")
@@ -416,6 +420,7 @@ def main():
                 b.write(1, 0)
         if a.id:
             b.table(0, 0x74, id_reply(a.id))
+            b.write(7, 15 & ~hold_mask(a.on))
             b.write(5, 1 | (0 if a.no_usb else 2))
         if a.cycle:
             b.pump(1.0)
@@ -441,6 +446,7 @@ def main():
         b.write(1, modes[0] | (modes[1] << 2))
     elif a.cmd == "id":
         b.table(0, 0x74, id_reply(a.id))
+        b.write(7, 15 & ~hold_mask(a.on))
         b.write(5, 1 | (0 if a.no_usb else 2))
     elif a.cmd == "reply":
         data = bytes.fromhex(a.hex)
