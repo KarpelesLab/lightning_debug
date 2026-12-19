@@ -242,8 +242,10 @@ class Decoder:
     def flush_text(self, name):
         buf = self.text[name]
         if buf:
-            s = "".join(chr(c) if 32 <= c < 127 else "" if c in (10, 13) else f"\\x{c:02x}" for c in buf)
-            self.out(self.text_t[name], f"{name}  uart  {s}")
+            s = bytes(buf).decode("utf-8", "backslashreplace").replace("\t", "    ")
+            s = "".join(c if c.isprintable() else "" if c in "\r\n" else f"\\x{ord(c):02x}" for c in s)
+            if s:
+                self.out(self.text_t[name], f"{name}  uart  {s}")
             buf.clear()
 
     def feed(self, data):

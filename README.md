@@ -205,6 +205,16 @@ cd gateware
   - **After an accepted ID the phone sends `72 71`** (`71` is the CRC of
     `72`) about every 103 ms: 13 times when USB then comes up, 16 to 40
     times when it does not. Nothing answers it.
+- **iBoot log, live.** With the debug-serial ID active
+  (`watch --id dcsd --replug`), force-restarting the phone prints both boot
+  stages on L1+ of its side as they happen. Each stage starts with
+  `Start of iBoot serial output`; between the two (1.5 s after the first
+  stage's last line) the phone asks `74 18 09 a5` again, and the responder
+  has to answer again for the second stage to appear. Captured on
+  2026-12-19: 11 116 bytes, 2 framing errors, banner `iBoot for d49`,
+  `Board 0x10 (d49ap)`, `BUILD_TAG: mBoot-18000.122.4`, `CPID:8110`. After
+  `End of iBoot serial output` the phone sent `72 71` 80 times, 317 ms
+  apart, and nothing more on L1.
 - **Power fault on a Mac.** macOS grants an iPhone 2.4 A
   (`UsbPowerSinkAllocation = 2400`). The TPS2065C passes 1 A, so with the
   phone charging through USB-C #2 from a Mac, `pwr_flt_n` goes low for 40 to
