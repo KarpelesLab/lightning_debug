@@ -161,8 +161,8 @@ cd gateware
 ./explore.py reply 76 "77 01 02"         # answer another request (first byte 76), CRC appended
 ./explore.py clear                       # empty the reply table, responder off
 ./explore.py power off;  ./explore.py mux a fpga
-./explore.py hold b                      # pull side B's ID lines low for 1 s: a fake unplug
-./explore.py watch --id usb --hold b     # arm the reply, fake the unplug, watch the phone ask again
+./explore.py watch --id usb --replug     # arm the reply, fake an unplug + replug, watch the phone start over
+./explore.py hold b                      # only pull side B's ID lines low for 1 s
 ./explore.py watch --raw f.bin;  ./explore.py replay f.bin
 ```
 
@@ -188,22 +188,27 @@ cd gateware
   plain Verilog written for the yosys flow above as well, but that build has
   not been run. `make test` simulates it against a model of the host and
   the phone and checks what `explore.py` decodes.
-- **A fake unplug.** Once a phone has had its ID answered it does not ask
-  again, and switching Lightning power off and on does not change that while
-  the phone is running: the ID line's pull-up tells it the accessory is still
-  there. Holding the ID lines of its side low for 1 s (`hold`) does: on
-  release it asks `74 ...` again, with or without Lightning power. Seen on
-  2026-12-19 on a freshly erased phone at its welcome screen, which sends the
-  SE 3's requests (model not confirmed).
-- **What follows an accepted ID (same phone, same day):** the phone sends `72 71`
-  (`71` is the CRC of `72`) about every 103 ms, 16 to 40 times, then goes
-  quiet. During one such run L1+ of its side pulsed low for 6.8 ms after
-  each `72 71`. In these runs the phone did **not** attach USB: with the mux
-  toward the FPGA its L0 lines stayed low, and nothing enumerated on the
-  computer on USB-C #2 (a Mac this time; the board is not the one of the
-  2026-11-17 results). Why is open.
-  Answering on ID0 only (`id usb --on b_id0`) instead of ID1 gave the same
-  result, and the phone did not show that it was charging.
+- **A fake replug** (`explore.py replug`, `watch --replug`). A running phone
+  whose ID was answered does not ask again, and switching Lightning power
+  off and on does not change that: the ID line's pull-up tells it the
+  accessory is still there. What it takes for a replug: the ID lines of its
+  side held low with Lightning power off for 2 s, power on, and the ID lines
+  released 0.3 s later. It then asks `74 ...`, takes the reply, and with the
+  USB cable ID is back on USB within 2 s. Checked on 2026-12-19 on a freshly
+  erased phone at its welcome screen that sends the SE 3's requests (it
+  enumerates as `05ac:12a8` on a Mac).
+  - **Holding the ID lines low alone is not enough** (`hold b`, power left
+    as it is). The phone asks again and accepts the reply, but it neither
+    charges nor attaches USB: its L0 lines stay low. That was so with the
+    reply on ID0 or on ID1 (`--on b_id0`), and with Lightning power on or
+    off during the hold.
+  - **After an accepted ID the phone sends `72 71`** (`71` is the CRC of
+    `72`) about every 103 ms: 13 times when USB then comes up, 16 to 40
+    times when it does not. Nothing answers it.
+- **Power fault on a Mac.** macOS grants an iPhone 2.4 A
+  (`UsbPowerSinkAllocation = 2400`). The TPS2065C passes 1 A, so with the
+  phone charging through USB-C #2 from a Mac, `pwr_flt_n` goes low for 40 to
+  700 ms every few seconds. Seen on 2026-12-19; charging and USB carried on.
 - **Second device (2026-12-19, thought to be an iPhone 8 Plus, switched off
   and probably with a flat battery), on side A.** Seen with
   `explore.py`, on a different board from the one above:

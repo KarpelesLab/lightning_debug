@@ -9,10 +9,13 @@
                                         which way round the plug is)
     explore.py reply <key> <hex>        answer requests starting with <key>; --slot N (default 1)
     explore.py clear                    empty the reply table, disable the responder
+    explore.py replug                   fake an unplug and replug: ID lines low and power off for 2 s,
+                                        power on, ID lines released. The phone starts over.
     explore.py hold <lines> [secs]      pull ID lines low (e.g. b, a_id0, all), release after secs (default 1)
     explore.py watch [-t secs]          decode live: ID traffic, UART on the lanes, board state
                  [--id ...] [--cycle]   set the ID / power-cycle Lightning first
-                 [--hold b]             then hold ID lines low for 1 s: the phone takes it as an unplug
+                 [--replug]             then fake an unplug and replug
+                 [--hold b]             then only hold ID lines low for 1 s
                  [--no-usb]             leave the muxes alone (e.g. after `mux a fpga`, to watch L0)
                  [--raw f.bin]          keep the raw stream
     explore.py replay f.bin             decode a saved stream
@@ -363,6 +366,18 @@ def hold_mask(arg):
     return m
 
 
+def replug(b, lines="all", secs=2.0):
+    """What the phone takes for unplugging and plugging back in: ID lines low with Lightning power
+    and the muxes off, then power on, then the ID lines released. Leaves power on."""
+    b.write(6, hold_mask(lines))
+    b.write(0, 0)
+    b.write(1, 0)
+    b.pump(secs)
+    b.write(0, 1)
+    b.pump(0.3)
+    b.write(6, 0)
+
+
 def id_reply(arg):
     """'usb', 'dcsd' or hex: 6 bytes (0x75 is prepended), 7 bytes, or 8 with the CRC."""
     b = bytes.fromhex(PRESETS.get(arg, arg).replace(":", " "))
@@ -388,6 +403,7 @@ def main():
     p.add_argument("--on", metavar="LINES", default="all", help="answer only on these ID lines, e.g. b_id0 (default all)")
     p = sub.add_parser("reply"); p.add_argument("key"); p.add_argument("hex"); p.add_argument("--slot", type=int, default=1, choices=range(8)); p.add_argument("--no-crc", action="store_true")
     sub.add_parser("clear")
+    sub.add_parser("replug")
     p = sub.add_parser("hold"); p.add_argument("lines"); p.add_argument("secs", type=float, nargs="?", default=1.0)
     for name in ("watch", "replay"):
         p = sub.add_parser(name)
@@ -402,6 +418,7 @@ def main():
             p.add_argument("--id")
             p.add_argument("--on", metavar="LINES", default="all", help="with --id: answer only on these ID lines, e.g. b_id0")
             p.add_argument("--no-usb", action="store_true")
+            p.add_argument("--replug", action="store_true", help="then fake an unplug and replug (see `replug`)")
             p.add_argument("--hold", metavar="LINES", help="then pull these ID lines low for 1 s (a fake unplug), e.g. b")
             p.add_argument("--cycle", action="store_true", help="Lightning power off for 1 s, then on, before watching")
     a = ap.parse_args()
@@ -425,6 +442,8 @@ def main():
         if a.cycle:
             b.pump(1.0)
             b.write(0, 1)
+        if a.replug:
+            replug(b)
         if a.hold:
             b.write(6, hold_mask(a.hold))
             b.pump(1.0)
@@ -453,6 +472,8 @@ def main():
         if not a.no_crc:
             data += bytes([crc8(data)])
         b.table(a.slot, int(a.key, 16), data)
+    elif a.cmd == "replug":
+        replug(b)
     elif a.cmd == "hold":
         b.write(6, hold_mask(a.lines))
         b.pump(a.secs)
