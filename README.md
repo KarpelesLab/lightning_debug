@@ -287,6 +287,23 @@ idevicesyslog
 - **Tested** on the first board: about 100 log lines/s stream live over the
   passthrough.
 
+## Dumping a phone over USB
+
+`tools/dump_usb.sh` saves what a phone gives a paired USB host, into
+`dumps/<ProductType>-<date>/` (not committed: the files carry serial numbers).
+It needs the libimobiledevice tools (`brew install libimobiledevice`; macOS
+brings its own usbmuxd) and the phone on USB, through the board
+(`explore.py watch --id usb --replug`) or a cable.
+
+- **What it saves:** every lockdown domain it knows of, the IO registry
+  planes (`IODeviceTree`, `IOService`, `IOPower`, ...), the diagnostics
+  relay's answers, 30 s of syslog, and the crash reports.
+- **First run, 2026-12-19,** iPhone SE 3 (iOS 26.5.2, unactivated, at the
+  welcome screen), through the board on a Mac: pairing succeeded without a
+  prompt; 50 files, 2.8 MB. `IOService` is 975 KB, `IODeviceTree` 144 KB;
+  the syslog gave 7462 lines in 30 s; three crash-report files came back.
+  The MobileGestalt query answers `MobileGestaltDeprecated` on this iOS.
+
 ## PCB
 
 - 80 × 50 mm, 4 layers, 1.6 mm:

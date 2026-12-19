@@ -8,3 +8,4 @@ fab/UNROUTED-PREVIEW/
 logs/
 freerouting.json
 .venv/
+dumps/
